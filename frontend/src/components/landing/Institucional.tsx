@@ -110,7 +110,8 @@ export function CtaFinal() {
       />
       <div className="container-x flex flex-col items-start gap-8 py-20 md:py-24 lg:flex-row lg:items-center lg:justify-between">
         <div data-reveal>
-          <h2 className="text-[32px] leading-tight !text-white md:text-[44px]">Empieza hoy tu preparación</h2>
+          <p className="font-serif text-lg italic text-lime-400 md:text-xl">[ Tu plaza empieza con una pregunta. ]</p>
+          <h2 className="mt-2 text-[32px] leading-tight !text-white md:text-[44px]">Empieza hoy tu preparación</h2>
           <p className="mt-3 max-w-xl text-lg text-white/70">
             Mide tu nivel gratis hoy, elige tu plataforma o escríbenos y te ayudamos a escoger.
           </p>

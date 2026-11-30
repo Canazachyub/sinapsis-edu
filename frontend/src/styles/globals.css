@@ -58,8 +58,15 @@
   }
 
   /* ── Etiquetas ───────────────────────────────────────── */
+  /* Etiqueta de sección: bloque lima con texto oscuro (estilo "título-etiqueta"). */
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.12em] text-jungle-600;
+    @apply inline-block w-fit rounded-md bg-lime-400 px-2.5 py-1 font-display text-[11.5px] font-extrabold uppercase
+           leading-none tracking-[0.12em] text-jungle-900;
+  }
+  /* Enlace "ver más" con subrayado grueso de acento. */
+  .link-acento {
+    @apply inline-flex items-center gap-1 border-b-[3px] border-lime-400 pb-0.5 font-semibold text-ink
+           transition-colors hover:border-jungle-600;
   }
   .pill {
     @apply inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5
@@ -99,6 +106,44 @@
     opacity: 1;
     transform: none;
   }
+
+  /* Marquesina de avisos: bucle continuo que se pausa al pasar el mouse. */
+  .marquesina-pista {
+    animation: marquesina 32s linear infinite;
+  }
+  .marquesina:hover .marquesina-pista {
+    animation-play-state: paused;
+  }
+
+  /* Mosaico de accesos: al pasar el mouse sube y deja una sombra sólida desplazada. */
+  .tile-acceso {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .tile-acceso:hover,
+  .tile-acceso:focus-visible {
+    transform: translate(-6px, -6px);
+    box-shadow: 8px 8px 0 0 #c2e476;
+  }
+
+  /* Anillo que late alrededor del botón flotante de WhatsApp. */
+  .pulso::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: inherit;
+    animation: pulso 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    z-index: -1;
+  }
+}
+
+@keyframes marquesina {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes pulso {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.7); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

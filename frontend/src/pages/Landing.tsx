@@ -8,6 +8,7 @@ import { FaqLanding } from '@/components/FaqLanding';
 import { Hero } from '@/components/hero/Hero';
 import { ComoFunciona, FranjaExamenes, SeccionBanqueo, SimulacroGratis } from '@/components/landing/Servicios';
 import { SeccionPlataformas } from '@/components/landing/SeccionPlataformas';
+import { AccesosRapidos } from '@/components/landing/AccesosRapidos';
 import { CtaFinal, Nosotros } from '@/components/landing/Institucional';
 import { usePlataformas } from '@/hooks/usePlataformas';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -37,6 +38,7 @@ export function Landing() {
       <main>
         <Hero />
         <FranjaExamenes />
+        <AccesosRapidos />
         <SeccionBanqueo />
         <SimulacroGratis />
         <SeccionPlataformas plataformas={plataformas} />

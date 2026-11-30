@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 interface Props {
@@ -6,6 +6,7 @@ interface Props {
   to: string;
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }
 
 /**
@@ -18,7 +19,7 @@ interface Props {
  * Con HashRouter, los `<a href="#plataformas">` "rompen" porque el
  * hash es la ruta del router; este componente evita ese conflicto.
  */
-export function ScrollLink({ to, children, className }: Props) {
+export function ScrollLink({ to, children, className, style }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -33,7 +34,7 @@ export function ScrollLink({ to, children, className }: Props) {
   }
 
   return (
-    <a href={`#${to}`} onClick={handleClick} className={className}>
+    <a href={`#${to}`} onClick={handleClick} className={className} style={style}>
       {children}
     </a>
   );

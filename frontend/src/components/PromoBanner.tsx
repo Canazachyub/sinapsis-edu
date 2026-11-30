@@ -55,22 +55,53 @@ export function PromoBanner() {
     );
   }
 
-  const href = `https://wa.me/${WHATSAPP.numero}?text=${encodeURIComponent('Hola, vi la promoción de SINAPSIS EDU y quiero más info')}`;
+  return <Marquesina />;
+}
+
+/** Avisos en bucle (se pausa al pasar el mouse). Solo datos que el sitio ya respalda. */
+const AVISOS: Array<{ t: string; to?: string; ext?: string }> = [
+  { t: 'Combos de banqueo con precio rebajado', to: 'plataformas' },
+  { t: 'Simulacro gratis, sin tarjeta' },
+  { t: '15 000+ preguntas de exámenes ya tomados' },
+  { t: 'Archivo actualizado hasta 2026' },
+  { t: 'Paga con Yape o tarjeta y entras al instante', to: 'plataformas' },
+  {
+    t: '¿Dudas? Escríbenos por WhatsApp',
+    ext: `https://wa.me/${WHATSAPP.numero}?text=${encodeURIComponent('Hola, quiero más información sobre SINAPSIS EDU')}`,
+  },
+];
+
+function Aviso({ a, copia }: { a: (typeof AVISOS)[number]; copia: boolean }) {
+  const cls = 'inline-flex items-center gap-2 whitespace-nowrap px-6 italic';
+  const tab = copia ? { tabIndex: -1 } : {};
+  const punto = <Zap className="h-3.5 w-3.5 shrink-0 fill-lime-400 text-lime-400" aria-hidden />;
+  if (a.to) {
+    return (
+      <Link to="/" state={{ scrollTo: a.to }} className={`${cls} hover:text-lime-400`} {...tab}>
+        {punto} {a.t} <ArrowRight className="h-3 w-3" aria-hidden />
+      </Link>
+    );
+  }
+  if (a.ext) {
+    return (
+      <a href={a.ext} target="_blank" rel="noreferrer" className={`${cls} hover:text-lime-400`} {...tab}>
+        {punto} {a.t} <ArrowRight className="h-3 w-3" aria-hidden />
+      </a>
+    );
+  }
+  return <span className={cls}>{punto} {a.t}</span>;
+}
+
+function Marquesina() {
   return (
-    <div className="relative z-50 bg-jungle-800 text-white">
-      <div className="container-x flex min-h-[40px] flex-wrap items-center justify-center gap-x-4 gap-y-1 py-2 text-[13.5px]">
-        <span className="text-white/85">
-          <span className="font-semibold text-lime-400">Promoción de lanzamiento:</span> accesos desde{' '}
-          <span className="font-semibold text-white">S/ 30</span>
-        </span>
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          className="-my-2 inline-flex min-h-[44px] items-center gap-1 font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-lime-400"
-        >
-          Escríbenos por WhatsApp <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </a>
+    <div className="marquesina relative z-50 overflow-hidden bg-jungle-900 text-white" aria-label="Novedades">
+      <div className="marquesina-pista flex w-max py-2.5 text-[13.5px] font-semibold">
+        {/* Dos copias para que el bucle no tenga corte. La segunda la ignoran los lectores de pantalla. */}
+        {[0, 1].map((copia) => (
+          <div key={copia} className="flex" aria-hidden={copia === 1 || undefined}>
+            {AVISOS.map((a) => <Aviso key={a.t} a={a} copia={copia === 1} />)}
+          </div>
+        ))}
       </div>
     </div>
   );

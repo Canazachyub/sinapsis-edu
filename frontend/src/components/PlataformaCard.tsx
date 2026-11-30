@@ -154,9 +154,11 @@ export function PlataformaCard({ data }: { data: PlataformaCardData }) {
           <Link to={`/compra/${data.slug}`} className="btn-primary w-full">Comprar acceso</Link>
           <Link
             to={`/plataforma/${data.slug}`}
-            className="inline-flex min-h-[44px] items-center gap-1 px-2 text-[14px] font-semibold text-jungle-600 hover:text-jungle-800"
+            className="inline-flex min-h-[44px] items-center px-2"
           >
-            Detalles <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            <span className="link-acento text-[14px]">
+              Detalles <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            </span>
           </Link>
         </div>
       </div>

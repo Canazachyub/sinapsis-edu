@@ -27,12 +27,15 @@ export function WhatsAppFloating({ message }: { message?: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      aria-label="Soporte por WhatsApp"
-      className="fixed z-50 bottom-5 right-5 inline-flex items-center justify-center
-                 w-14 h-14 rounded-full bg-whatsapp text-white shadow-card-hover
-                 hover:scale-105 transition-transform"
+      aria-label="¿Te ayudamos? Escríbenos por WhatsApp"
+      className="group fixed bottom-5 right-5 z-50 flex items-center gap-2"
     >
-      <MessageCircle className="w-7 h-7" aria-hidden />
+      <span className="hidden rounded-full bg-white px-3.5 py-2 text-[13.5px] font-semibold text-ink shadow-card-hover ring-1 ring-line sm:block">
+        ¿Te ayudamos a elegir?
+      </span>
+      <span className="pulso relative isolate inline-flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-white shadow-card-hover transition-transform group-hover:scale-105">
+        <MessageCircle className="h-7 w-7" aria-hidden />
+      </span>
     </a>
   );
 }
