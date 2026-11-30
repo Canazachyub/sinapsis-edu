@@ -80,6 +80,10 @@ export interface PlataformaCardData {
   etiqueta?: string;
   /** Orden de aparición (menor = primero). */
   orden?: number;
+  /** id de la hoja (P-001…); lo necesita el pago por voucher. */
+  id_plataforma?: string;
+  /** Combo: slugs de las plataformas que incluye. `precio` es la suma de sus precios normales. */
+  incluye?: string[];
 }
 
 export function PlataformaCard({ data }: { data: PlataformaCardData }) {

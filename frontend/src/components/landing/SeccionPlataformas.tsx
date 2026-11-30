@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { SectionHeader } from './SectionHeader';
 import { PlataformaCard, type PlataformaCardData } from '@/components/PlataformaCard';
+import { SeccionCombos } from './SeccionCombos';
 
 type Filtro = 'todas' | 'banqueo' | 'cursos' | 'biblioteca';
 
@@ -29,10 +30,12 @@ const TABS: Array<{ id: Filtro; label: string }> = [
 export function SeccionPlataformas({ plataformas }: { plataformas: PlataformaCardData[] }) {
   const [filtro, setFiltro] = useState<Filtro>('todas');
 
+  const combos = useMemo(() => plataformas.filter((p) => p.incluye?.length && !OCULTAS.has(p.slug)), [plataformas]);
   const visibles = useMemo(() => {
-    const enVitrina = plataformas.filter((p) => !OCULTAS.has(p.slug));
+    const enVitrina = plataformas.filter((p) => !OCULTAS.has(p.slug) && !p.incluye?.length);
     return filtro === 'todas' ? enVitrina : enVitrina.filter((p) => (GRUPO[p.slug] ?? 'cursos') === filtro);
   }, [plataformas, filtro]);
+  const mostrarCombos = filtro === 'todas' || filtro === 'banqueo';
 
   return (
     <section id="plataformas" className="bg-paper">
@@ -65,7 +68,12 @@ export function SeccionPlataformas({ plataformas }: { plataformas: PlataformaCar
           </div>
         </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {mostrarCombos && <SeccionCombos combos={combos} todas={plataformas} />}
+
+        {mostrarCombos && combos.length > 0 && (
+          <p className="mt-14 font-display text-xl font-bold text-ink">O elige un solo examen</p>
+        )}
+        <div className={`${mostrarCombos && combos.length > 0 ? 'mt-6' : 'mt-12'} grid gap-6 md:grid-cols-2 lg:grid-cols-3`}>
           {visibles.map((p) => (
             <PlataformaCard key={p.slug} data={p} />
           ))}

@@ -257,7 +257,10 @@ const HEADERS_PLATAFORMAS = [
   'precio_promocional', // numero o vacio; si esta, mostrar como precio tachado del original
   'etiqueta',           // 'Nuevo' | 'Premium' | 'Oferta' | 'Destacado' o vacio
   'orden',              // entero; menor = aparece primero. Vacio = va al final
-  'url_sheet_plataforma' // URL del Google Sheet propio de la plataforma donde el admin copia las credenciales
+  'url_sheet_plataforma', // URL del Google Sheet propio de la plataforma donde el admin copia las credenciales
+  // Combos (2026-11-30): slugs separados por coma. Si tiene valor, la fila es un COMBO:
+  // se cobra su precio y al aprobarse activa una compra hija por cada plataforma incluida.
+  'incluye'
 ];
 
 const HEADERS_USUARIOS = [
@@ -970,6 +973,126 @@ function precioVigente_(plat) {
   return vigente;
 }
 
+// ── Combos (columna "incluye" de Plataformas) ──────────────────────────────
+// Un combo es una fila más de Plataformas con incluye = "encib,enam". Se compra
+// como cualquier plataforma (mismo flujo, precio de la hoja). Al aprobarse,
+// activarCompra_ crea una compra HIJA aprobada (monto 0, metodo 'combo',
+// detalle_extra {"combo":"C-xxx"}) por cada plataforma incluida; así todo el
+// control de acceso existente (portal, banqueo, vencimientos) funciona igual.
+
+/** Slugs que incluye un combo. [] si la fila no es combo. */
+function incluyeCombo_(plat) {
+  if (!plat) return [];
+  return String(plat.incluye || '').split(',')
+    .map(function (s) { return s.trim().toLowerCase(); })
+    .filter(function (s, i, arr) { return /^[a-z0-9-]{2,40}$/.test(s) && arr.indexOf(s) === i; });
+}
+
+/** id_compra del combo padre si la compra es hija de un combo; '' si no. */
+function comboPadre_(compra) {
+  const raw = String(compra.detalle_extra || '');
+  if (raw.indexOf('"combo"') === -1) return '';
+  try { return String(JSON.parse(raw).combo || ''); } catch (e) { return ''; }
+}
+
+/**
+ * Crea (una sola vez) las compras hijas de un combo aprobado. Idempotente: si ya
+ * existe la hija de una plataforma para este combo, no la duplica.
+ * @return {Array<{nombre: string, fin: string}>}
+ */
+function activarPartesCombo_(idCompra, compra, combo, hoy) {
+  const slugs = incluyeCombo_(combo);
+  const duracion = Number(combo.duracion_dias) || 30;
+  const plataformas = readAll_(SHEET_NAMES.PLATAFORMAS);
+  const compras = readAll_(SHEET_NAMES.COMPRAS);
+  const partes = [];
+  slugs.forEach(function (slug) {
+    let plat = null;
+    for (let i = 0; i < plataformas.length; i++) {
+      if (String(plataformas[i].slug).toLowerCase() === slug) { plat = plataformas[i]; break; }
+    }
+    if (!plat || incluyeCombo_(plat).length) return; // slug inexistente o combo dentro de combo
+    const idPlat = String(plat.id_plataforma);
+
+    let yaExiste = null;
+    let base = hoy;
+    for (let i = 0; i < compras.length; i++) {
+      const c = compras[i];
+      if (String(c.id_usuario) !== String(compra.id_usuario)) continue;
+      if (String(c.id_plataforma) !== idPlat) continue;
+      if (comboPadre_(c) === idCompra) { yaExiste = c; break; }
+      if (String(c.estado_pago) !== 'aprobado' || String(c.estado_acceso) !== 'activo') continue;
+      const fin = toIsoDate_(c.fecha_fin);
+      if (fin && fin >= hoy && fin > base) base = fin; // se suma al acceso vigente
+    }
+    if (yaExiste) { partes.push({ nombre: String(plat.nombre), fin: toIsoDate_(yaExiste.fecha_fin) }); return; }
+
+    const fechaFin = addDaysFromIso_(base, duracion);
+    appendRowByHeaders_(SHEET_NAMES.COMPRAS, {
+      id_compra: nextId_('C', nextSequenceFromColumn_(SHEET_NAMES.COMPRAS, 1)),
+      id_usuario: String(compra.id_usuario),
+      id_plataforma: idPlat,
+      monto: 0,
+      metodo_pago: 'combo',
+      fecha_solicitud: nowIso_(),
+      voucher_url: '',
+      estado_pago: 'aprobado',
+      fecha_aprobacion: hoy,
+      fecha_inicio: hoy,
+      fecha_fin: fechaFin,
+      estado_acceso: 'activo',
+      detalle_extra: JSON.stringify({ combo: idCompra }),
+      dni: String(compra.dni || '')
+    });
+    partes.push({ nombre: String(plat.nombre), fin: fechaFin });
+  });
+  return partes;
+}
+
+/** Revoca las compras hijas de un combo (devolución, contracargo o rechazo). */
+function revocarPartesCombo_(idCompra, estadoPago) {
+  const compras = readAll_(SHEET_NAMES.COMPRAS);
+  let n = 0;
+  for (let i = 0; i < compras.length; i++) {
+    if (comboPadre_(compras[i]) !== String(idCompra)) continue;
+    setCellsByHeaders_(SHEET_NAMES.COMPRAS, i + 2, { estado_pago: estadoPago, estado_acceso: 'revocado' });
+    n++;
+  }
+  if (n) log_({ accion: 'revocarPartesCombo', nivel: 'warning', detalle: idCompra + ' hijas revocadas=' + n });
+  return n;
+}
+
+/**
+ * Ejecutar UNA vez desde el editor: agrega la columna "incluye" a Plataformas y
+ * crea los combos que falten. Los precios se pueden cambiar luego en la hoja:
+ *   precio  = lo que se cobra por el combo
+ *   (el precio tachado lo calcula la web: suma de los precios normales de lo incluido)
+ */
+function crearCombos() {
+  requireEditor_();
+  delete COLUMNAS_VERIFICADAS_[SHEET_NAMES.PLATAFORMAS];
+  ensureColumnas_(SHEET_NAMES.PLATAFORMAS, HEADERS_PLATAFORMAS);
+  const existentes = readAll_(SHEET_NAMES.PLATAFORMAS).map(function (p) { return String(p.slug); });
+  const combos = [
+    ['combo-ruta-enam', 'Ruta ENAM: ENCIB + ENAM', 'Ciencias básicas y clínica en un solo pago. Banqueo ENCIB y ENAM con simulacros y repaso inteligente.', 79, 'encib,enam', 21],
+    ['combo-clinico', 'Pack Clínico: ENAM + ENCAPS + EsSalud', 'Los tres banqueos clínicos para el ENAM, el SERUMS y los concursos EsSalud.', 119, 'enam,encaps,essalud', 22],
+    ['combo-total', 'Pack Total: los 5 banqueos', 'ENAM, ENCIB, ENCAPS, Residentado y EsSalud. Todo el archivo de exámenes en un solo acceso.', 149, 'enam,encib,encaps,rm,essalud', 23]
+  ];
+  let seq = nextSequenceFromColumn_(SHEET_NAMES.PLATAFORMAS, 1);
+  const creados = [];
+  combos.forEach(function (c) {
+    if (existentes.indexOf(c[0]) >= 0) return;
+    seq++;
+    appendRowByHeaders_(SHEET_NAMES.PLATAFORMAS, {
+      id_plataforma: 'P-' + ('00' + seq).slice(-3), nombre: c[1], slug: c[0], descripcion: c[2],
+      url_real: '', precio: c[3], duracion_dias: 30, activo: true, precio_promocional: '',
+      etiqueta: 'Combo', orden: c[5], incluye: c[4]
+    });
+    creados.push(c[0]);
+  });
+  return creados.length ? 'Combos creados: ' + creados.join(', ') : 'Los combos ya existían.';
+}
+
 // ── Campañas de descuento (hoja "Campanas") ─────────────────────────────────
 // Una fila por campaña. Se aplica la primera activa cuya ventana incluya "ahora".
 //   nombre        Texto del banner y de la etiqueta ("NOVIEMBRE FRIDAY")
@@ -1156,26 +1279,37 @@ function ping_() {
 function listarPlataformasPublicas_(req) {
   try {
     const all = readAll_(SHEET_NAMES.PLATAFORMAS);
+    const esActiva = function (p) { return p.activo === true || String(p.activo).toLowerCase() === 'true'; };
+    const precioNormalPorSlug = {};
+    all.forEach(function (p) { if (esActiva(p)) precioNormalPorSlug[String(p.slug).toLowerCase()] = Number(p.precio); });
+    const camp = campanaVigente_();
     // Nunca devolvemos url_real al cliente publico (regla §2.2 de CLAUDE.md).
     const safe = all
-      .filter(function (p) {
-        return p.activo === true || String(p.activo).toLowerCase() === 'true';
-      })
+      .filter(esActiva)
       .map(function (p) {
         // precio_promocional = lo que realmente se cobra (incluye campaña), si es menor.
         const vig = precioVigente_(p);
-        const promo = (isFinite(vig) && vig > 0 && vig < Number(p.precio)) ? vig : null;
-        const camp = campanaVigente_();
+        const incluye = incluyeCombo_(p);
+        // Combo: el precio "normal" (tachado) es la suma de los precios normales de lo incluido.
+        let normal = Number(p.precio);
+        if (incluye.length) {
+          const suma = incluye.reduce(function (acc, s) {
+            const v = precioNormalPorSlug[s];
+            return acc + (isFinite(v) && v > 0 ? v : 0);
+          }, 0);
+          if (suma > normal) normal = suma;
+        }
+        const promo = (isFinite(vig) && vig > 0 && vig < normal) ? vig : null;
         const enCampana = campanaAplica_(camp, p.slug) && precioConCampana_(p) === vig;
         const orden = p.orden === undefined || p.orden === ''
           ? 9999
           : Number(p.orden);
-        return {
+        const out = {
           id_plataforma: String(p.id_plataforma),
           nombre: String(p.nombre),
           slug: String(p.slug),
           descripcion: String(p.descripcion),
-          precio: Number(p.precio),
+          precio: normal,
           duracion_dias: Number(p.duracion_dias),
           activo: true,
           precio_promocional: (promo !== null && !isNaN(promo)) ? promo : null,
@@ -1183,6 +1317,8 @@ function listarPlataformasPublicas_(req) {
             : (p.etiqueta ? String(p.etiqueta) : ''),
           orden: isNaN(orden) ? 9999 : orden
         };
+        if (incluye.length) out.incluye = incluye;
+        return out;
       });
 
     // Ordenar: primero por `orden` ascendente, luego por id_plataforma.
@@ -1414,6 +1550,9 @@ function activarCompra_(idCompra, origen, pago) {
   const extendida = base !== hoy;
   const fechaFin = addDaysFromIso_(base, duracion);
 
+  // Combo: primero las compras hijas (idempotente), luego se marca el padre.
+  const partes = incluyeCombo_(plat).length ? activarPartesCombo_(idCompra, compra, plat, hoy) : [];
+
   // Cols: estado_pago=8, fecha_aprobacion=9, fecha_inicio=10, fecha_fin=11, estado_acceso=12
   const sheetCompras = getSheet_(SHEET_NAMES.COMPRAS);
   sheetCompras.getRange(compraRow, 8, 1, 5).setValues([['aprobado', hoy, hoy, fechaFin, 'activo']]);
@@ -1431,6 +1570,9 @@ function activarCompra_(idCompra, origen, pago) {
       '<p>' + (origen === 'admin' ? 'Tu pago para ' : 'Recibimos tu pago para ') +
       '<strong>' + escapeHtml_(platNombre) + '</strong>' +
       (origen === 'admin' ? ' fue verificado.' : '.') + ' Ya puedes entrar.</p>' +
+      (partes.length
+        ? '<p><strong>Incluye:</strong> ' + partes.map(function (x) { return escapeHtml_(x.nombre); }).join(', ') + '.</p>'
+        : '') +
       '<hr style="border:none;border-top:1px solid #E2E8E6;margin:20px 0">' +
       '<p><strong>📧 Usuario:</strong> <code style="background:#fff;padding:2px 6px;border-radius:4px">' + escapeHtml_(correo) + '</code></p>';
     if (plainPassword) {
@@ -1470,7 +1612,8 @@ function activarCompra_(idCompra, origen, pago) {
   log_({
     accion: 'activarCompra', idUsuario: String(compra.id_usuario), nivel: 'info',
     detalle: idCompra + ' origen=' + origen + (pago && pago.id ? ' pago=' + pago.id : '') +
-      ' fin=' + fechaFin + ' extendida=' + extendida + ' password_generado=' + !!plainPassword
+      ' fin=' + fechaFin + ' extendida=' + extendida + ' password_generado=' + !!plainPassword +
+      (partes.length ? ' combo=[' + partes.map(function (x) { return x.nombre; }).join(';') + ']' : '')
   });
 
   return {
@@ -1543,6 +1686,7 @@ function rechazarPago_(req) {
     const sheetCompras = getSheet_(SHEET_NAMES.COMPRAS);
     sheetCompras.getRange(compraRow, 8).setValue('rechazado');
     sheetCompras.getRange(compraRow, 12).setValue('revocado');
+    revocarPartesCombo_(idCompra, 'rechazado');
 
     try {
       const usuarios = readAll_(SHEET_NAMES.USUARIOS);
@@ -1898,6 +2042,8 @@ function misAccesos_(req) {
     const accesos = compras
       .filter(function (c) {
         if (String(c.id_usuario) !== String(session.id_usuario)) return false;
+        // La compra del combo en sí no es un acceso: lo son sus compras hijas.
+        if (incluyeCombo_(findPlataformaById_(String(c.id_plataforma))).length) return false;
         if (String(c.estado_pago) !== 'aprobado') return false;
         if (String(c.estado_acceso) !== 'activo') return false;
         const finIso = toIsoDate_(c.fecha_fin);
@@ -2998,6 +3144,7 @@ function procesarDevolucion_(chargeId, idEvento, monto, tipo) {
       estado_pago: tipo === 'contracargo' ? 'contracargo' : 'reembolsado',
       estado_acceso: 'revocado'
     });
+    revocarPartesCombo_(idCompra, tipo === 'contracargo' ? 'contracargo' : 'reembolsado');
   }
   log_({ accion: 'webhookCulqi', nivel: 'warning', detalle: idCompra + ' acceso revocado por ' + tipo + ' ' + chargeId });
   notificarAdmin_('[SINAPSIS EDU] Acceso revocado por ' + tipo + ' — ' + idCompra,

@@ -417,6 +417,9 @@ export function Plataforma() {
                     )}
                     <span className="text-5xl font-bold text-lime">S/ {precioMostrado}</span>
                     <span className="text-cream/60">/ {formatDuracion(data.duracion_dias)}</span>
+                    {hayPromo && data.incluye && (
+                      <span className="rounded-full bg-lime px-3 py-1 text-sm font-bold text-jungle">Ahorras S/ {data.precio - precioMostrado}</span>
+                    )}
                   </>
                 )}
               </div>
@@ -463,6 +466,38 @@ export function Plataforma() {
               <h2 className="text-3xl mb-4">¿Qué es {data.nombre}?</h2>
               <p className="text-jungle-light leading-relaxed">{data.descripcion}</p>
             </section>
+
+            {/* Combo: qué incluye y cuánto ahorras */}
+            {data.incluye && (
+              <section>
+                <h2 className="text-3xl mb-5">Este combo incluye</h2>
+                <ul className="divide-y divide-jungle/10 rounded-2xl border border-jungle/10 bg-white shadow-card">
+                  {data.incluye.map((s) => {
+                    const p = plataformas.find((x) => x.slug === s);
+                    return (
+                      <li key={s} className="flex items-center justify-between gap-4 px-5 py-4">
+                        <span className="flex items-center gap-3">
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden />
+                          <Link to={`/plataforma/${s}`} className="font-semibold hover:underline">{p?.nombre ?? s.toUpperCase()}</Link>
+                        </span>
+                        {p && <span className="tabular text-sm text-jungle-light">S/ {p.precio}</span>}
+                      </li>
+                    );
+                  })}
+                  <li className="flex items-center justify-between gap-4 bg-jungle/[.03] px-5 py-4 text-sm">
+                    <span className="text-jungle-light">Por separado</span>
+                    <span className="tabular text-jungle-light line-through">S/ {data.precio}</span>
+                  </li>
+                  <li className="flex items-center justify-between gap-4 px-5 py-4">
+                    <span className="font-semibold">Precio del combo</span>
+                    <span className="tabular text-2xl font-bold">S/ {precioMostrado}</span>
+                  </li>
+                </ul>
+                {hayPromo && (
+                  <p className="mt-3 font-semibold text-success">Ahorras S/ {data.precio - precioMostrado}. Todo se activa con tu misma cuenta.</p>
+                )}
+              </section>
+            )}
 
             {/* Características */}
             {info?.features && !simGratis && (

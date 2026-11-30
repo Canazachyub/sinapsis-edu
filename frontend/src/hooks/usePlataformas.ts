@@ -19,7 +19,7 @@ import type { PlataformaCardData } from '@/components/PlataformaCard';
  * reciben el nuevo precio/etiqueta/orden y recalculan automáticamente.
  */
 
-const CACHE_KEY = 'sinapsis_plataformas_v3';
+const CACHE_KEY = 'sinapsis_plataformas_v4';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface ApiPlataforma {
@@ -33,6 +33,7 @@ interface ApiPlataforma {
   precio_promocional?: number | null;
   etiqueta?: string;
   orden?: number;
+  incluye?: string[];
 }
 
 interface Cached {
@@ -103,6 +104,8 @@ function mapApiData(rows: ReadonlyArray<ApiPlataforma>): PlataformaCardData[] {
         : undefined,
     etiqueta: p.etiqueta ? String(p.etiqueta) : undefined,
     orden: p.orden !== undefined ? Number(p.orden) : undefined,
+    id_plataforma: p.id_plataforma ? String(p.id_plataforma) : undefined,
+    incluye: Array.isArray(p.incluye) && p.incluye.length ? p.incluye.map(String) : undefined,
   }));
 }
 

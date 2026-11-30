@@ -146,8 +146,8 @@ function Campo({
 }
 
 function Resumen({
-  plataforma, duracion, monto, extra, proveedor,
-}: { plataforma: string; duracion: number; monto: number; extra?: string; proveedor: string }) {
+  plataforma, duracion, monto, antes, extra, proveedor,
+}: { plataforma: string; duracion: number; monto: number; antes?: number; extra?: string; proveedor: string }) {
   return (
     <div className="card p-5 sm:p-6">
       <div className="eyebrow">Tu pedido</div>
@@ -162,8 +162,16 @@ function Resumen({
       </div>
       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">
         <span className="text-sm font-medium text-muted">Total</span>
-        <span className="tabular font-display text-[28px] font-extrabold text-ink">S/ {monto.toFixed(2)}</span>
+        <span className="flex items-baseline gap-2">
+          {antes !== undefined && (
+            <span className="tabular text-base text-subtle line-through decoration-wrong/60">S/ {antes.toFixed(2)}</span>
+          )}
+          <span className="tabular font-display text-[28px] font-extrabold text-ink">S/ {monto.toFixed(2)}</span>
+        </span>
       </div>
+      {antes !== undefined && (
+        <p className="mt-1 text-right text-[13px] font-semibold text-correct">Ahorras S/ {formatMonto(antes - monto)}</p>
+      )}
       <ul className="mt-4 space-y-2 text-[13px] text-muted">
         <li className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-jungle-600" aria-hidden /> Pago seguro procesado por {proveedor}. Tu tarjeta no pasa por nuestros servidores.</li>
         <li className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-jungle-600" aria-hidden /> Acceso inmediato al aprobarse el pago.</li>
@@ -234,7 +242,9 @@ export function Compra() {
   const montoMostrado = compra?.monto ?? precioCliente;
   const extraResumen = esAnatomia && segmentosIds.length > 0
     ? `${segmentosIds.length} segmento${segmentosIds.length > 1 ? 's' : ''}`
-    : undefined;
+    : data?.incluye
+      ? `Incluye: ${data.incluye.map((s) => plataformas.find((p) => p.slug === s)?.nombre ?? s.toUpperCase()).join(' + ')}`
+      : undefined;
 
   function onCampo(campo: Exclude<keyof Datos, 'acepta'>) {
     return (e: ChangeEvent<HTMLInputElement>) => {
@@ -652,7 +662,7 @@ export function Compra() {
                 {avisoVoucher && <AvisoSuave>{avisoVoucher}</AvisoSuave>}
                 <PagoVoucher
                   slug={slug}
-                  idPlataforma={ID_POR_SLUG[slug] ?? ''}
+                  idPlataforma={data?.id_plataforma ?? ID_POR_SLUG[slug] ?? ''}
                   monto={precioCliente}
                   datos={{ nombre: datos.nombre, correo: datos.correo, whatsapp: datos.whatsapp }}
                   detalleExtra={esAnatomia ? { segmentos: segmentosIds } : undefined}
@@ -668,6 +678,7 @@ export function Compra() {
                 plataforma={data.nombre}
                 duracion={duracion}
                 monto={montoMostrado}
+                antes={!esAnatomia && data.precio > montoMostrado ? data.precio : undefined}
                 extra={extraResumen}
                 proveedor={compra?.pasarela === 'culqi' ? 'Culqi' : 'Mercado Pago'}
               />
