@@ -1093,6 +1093,39 @@ function crearCombos() {
   return creados.length ? 'Combos creados: ' + creados.join(', ') : 'Los combos ya existían.';
 }
 
+// Prueba real de pago (S/ 1) de un combo. La web lo oculta de la landing
+// (OCULTAS en SeccionPlataformas); solo se llega por enlace directo:
+//   https://sinapsisedu.com/#/compra/combo-prueba
+const SLUG_COMBO_PRUEBA = 'combo-prueba';
+
+/** Crea (o reactiva) el combo de prueba ENCIB + ENAM a S/ 1. */
+function activarComboPrueba() {
+  requireEditor_();
+  delete COLUMNAS_VERIFICADAS_[SHEET_NAMES.PLATAFORMAS];
+  ensureColumnas_(SHEET_NAMES.PLATAFORMAS, HEADERS_PLATAFORMAS);
+  const row = findRowIndex_(SHEET_NAMES.PLATAFORMAS, 3, SLUG_COMBO_PRUEBA);
+  if (row > 0) {
+    setCellsByHeaders_(SHEET_NAMES.PLATAFORMAS, row, { activo: true, precio: 1 });
+    return 'Combo de prueba reactivado a S/ 1.';
+  }
+  const seq = nextSequenceFromColumn_(SHEET_NAMES.PLATAFORMAS, 1);
+  appendRowByHeaders_(SHEET_NAMES.PLATAFORMAS, {
+    id_plataforma: nextId_('P', seq), nombre: 'Prueba combo: ENCIB + ENAM', slug: SLUG_COMBO_PRUEBA,
+    descripcion: 'Compra de prueba del sistema de combos.', url_real: '', precio: 1, duracion_dias: 1,
+    activo: true, precio_promocional: '', etiqueta: 'Combo', orden: 99, incluye: 'encib,enam'
+  });
+  return 'Combo de prueba creado a S/ 1 (1 día de acceso).';
+}
+
+/** Apaga el combo de prueba (activo = FALSE): ya no se puede comprar. */
+function desactivarComboPrueba() {
+  requireEditor_();
+  const row = findRowIndex_(SHEET_NAMES.PLATAFORMAS, 3, SLUG_COMBO_PRUEBA);
+  if (row < 0) return 'No existe el combo de prueba.';
+  setCellsByHeaders_(SHEET_NAMES.PLATAFORMAS, row, { activo: false });
+  return 'Combo de prueba desactivado.';
+}
+
 // ── Campañas de descuento (hoja "Campanas") ─────────────────────────────────
 // Una fila por campaña. Se aplica la primera activa cuya ventana incluya "ahora".
 //   nombre        Texto del banner y de la etiqueta ("NOVIEMBRE FRIDAY")

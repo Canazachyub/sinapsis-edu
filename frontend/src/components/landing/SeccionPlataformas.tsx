@@ -18,7 +18,7 @@ const GRUPO: Record<string, Exclude<Filtro, 'todas'>> = {
 };
 
 /** Siguen a la venta por enlace directo (/plataforma/<slug>), pero no se muestran en la landing. */
-const OCULTAS = new Set(['cto']);
+const OCULTAS = new Set(['cto', 'combo-prueba']);
 
 const TABS: Array<{ id: Filtro; label: string }> = [
   { id: 'todas', label: 'Todas' },
